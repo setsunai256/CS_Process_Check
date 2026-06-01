@@ -1,6 +1,7 @@
 from backend.app.engines.base import TaskEngine
 import random
 
+
 class BaseConversionEngine(TaskEngine):
 
     def generate_variant(self):
@@ -14,7 +15,6 @@ class BaseConversionEngine(TaskEngine):
         base = variant["target_base"]
 
         steps = []
-
         current = number
         step_index = 0
 
@@ -33,17 +33,34 @@ class BaseConversionEngine(TaskEngine):
             current = quotient
             step_index += 1
 
-        return steps  # чтобы шло сверху вниз
+        return steps
 
-    def validate_step(self, variant, step_index, answer):
-        steps = self.get_steps(variant)
+    def validate_step(self, steps, step_index: int, answer: dict):
+
+        # защита от выхода за границы
+        if step_index >= len(steps):
+            return {"correct": False, "error": "step out of range"}
+
         expected = steps[step_index]
-        print("STEP INDEX:", step_index)
-        print("EXPECTED:", expected)
-        print("ANSWER:", answer)
+
         return {
             "correct": (
-                    answer.quotient == expected["quotient"]
-                    and answer.remainder == expected["remainder"]
+                answer["quotient"] == expected["quotient"]
+                and answer["remainder"] == expected["remainder"]
             )
         }
+
+    # правильное преобразование в hex / любую систему
+    @staticmethod
+    def digit_to_char(d: int) -> str:
+        if d < 10:
+            return str(d)
+        return chr(ord("A") + d - 10)
+
+    def build_final_answer(self, steps):
+        remainders = [s["remainder"] for s in steps]
+
+        return "".join(
+            self.digit_to_char(d)
+            for d in reversed(remainders)
+        )

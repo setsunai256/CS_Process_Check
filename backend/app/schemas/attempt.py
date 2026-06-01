@@ -12,5 +12,4 @@ class StartAttemptRequest(BaseModel):
 
 class SubmitStepRequest(BaseModel):
     attempt_id: int
-    step_index: int
     answer: Answer
