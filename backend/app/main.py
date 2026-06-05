@@ -1,21 +1,38 @@
-from fastapi import FastAPI
+from __future__ import annotations
 
-from backend.app.api.tasks import router as tasks_router
-from backend.app.api.attempts import router as attempts_router
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+from .database import init_db
+from .routers import admin, assignment, auth
+from .seed import seed_teacher
+
+app = FastAPI(title='CS-ProcessCheck API', version='1.0.0')
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5500",
-        "http://127.0.0.1:5500",
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:3000',
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
 
-app.include_router(tasks_router)
-app.include_router(attempts_router)
+
+@app.on_event('startup')
+def startup() -> None:
+    init_db()
+    seed_teacher()
+
+
+@app.get('/api/health')
+def health() -> dict:
+    return {'status': 'ok'}
+
+
+app.include_router(auth.router)
+app.include_router(assignment.router)
+app.include_router(admin.router)
