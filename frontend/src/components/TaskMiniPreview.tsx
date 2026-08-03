@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import SmartTooltip from './SmartTooltip';
+import { useLanguage } from '../context/LanguageContext';
 
 interface TaskMini {
   task_id: string;
@@ -14,6 +15,7 @@ interface TaskMini {
 
 export default function TaskMiniPreview() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [tasks, setTasks] = useState<TaskMini[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -55,7 +57,7 @@ export default function TaskMiniPreview() {
   };
 
   if (loading) {
-    return <div className="mini-preview-loading">Загрузка...</div>;
+    return <div className="mini-preview-loading">{t('common.loading')}</div>;
   }
 
   if (!user || user.role === 'teacher' || tasks.length === 0) {
@@ -65,12 +67,12 @@ export default function TaskMiniPreview() {
   return (
     <div className="task-mini-preview">
       <SmartTooltip
-        message="Нажмите, чтобы увидеть все задания с их прогрессом"
+        message={t('mini.tooltip')}
         type="info"
         suggestions={[
-          'Используйте для быстрого навигации между заданиями',
-          'Следите за прогрессом каждого задания в реальном времени',
-          'Кликните на задание для перехода к нему'
+          t('mini.suggestion_nav'),
+          t('mini.suggestion_progress'),
+          t('mini.suggestion_click')
         ]}
       >
         <button
@@ -79,7 +81,7 @@ export default function TaskMiniPreview() {
           onClick={() => setExpanded(!expanded)}
         >
           <span className="toggle-icon">{expanded ? '▼' : '▶'}</span>
-          <span className="toggle-text">Мини-превью заданий</span>
+          <span className="toggle-text">{t('mini.title')}</span>
           <span className="toggle-count">{tasks.length}</span>
         </button>
       </SmartTooltip>

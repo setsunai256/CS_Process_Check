@@ -8,15 +8,17 @@ from ..schemas import LoginIn, RegisterIn
 router = APIRouter(prefix='/api/auth', tags=['auth'])
 
 def public_user(user: dict) -> dict:
-    return {k: user[k] for k in ['id','email','full_name','group_name','role','birthday_day','birthday_month','student_ticket']}
+    return {k: user[k] for k in ['id', 'email', 'full_name', 'group_name', 'role']}
 
 @router.post('/register')
 def register(data: RegisterIn) -> dict:
     if query_one('SELECT id FROM users WHERE email = ?', (data.email.lower(),)):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Пользователь с таким email уже существует')
-    user_id = execute('''INSERT INTO users(email, password_hash, full_name, group_name, role, birthday_day, birthday_month, student_ticket)
-                         VALUES (?, ?, ?, ?, 'student', ?, ?, ?)''',
-                      (data.email.lower(), hash_password(data.password), data.full_name, data.group_name, data.birthday_day, data.birthday_month, data.student_ticket))
+    user_id = execute(
+        '''INSERT INTO users(email, password_hash, full_name, group_name, role)
+           VALUES (?, ?, ?, ?, 'student')''',
+        (data.email.lower(), hash_password(data.password), data.full_name, data.group_name),
+    )
     user = query_one('SELECT * FROM users WHERE id = ?', (user_id,))
     return {'access_token': create_access_token(user), 'token_type': 'bearer', 'user': public_user(user)}
 

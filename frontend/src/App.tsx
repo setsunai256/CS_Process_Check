@@ -15,6 +15,8 @@ import LoginPage from './pages/LoginPage';
 import MyResultPage from './pages/MyResultPage';
 import RegisterPage from './pages/RegisterPage';
 import TaskPage from './pages/TaskPage';
+import TrainingPage from './pages/TrainingPage';
+import TrainingTaskPage from './pages/TrainingTaskPage';
 import TusurCallbackPage from './pages/TusurCallbackPage';
 import WelcomePage from './pages/WelcomePage';
 
@@ -46,6 +48,8 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Protected><PageTransition><WelcomePage /></PageTransition></Protected>} />
             <Route path="/assignment" element={<Protected><PageTransition><AssignmentPage /></PageTransition></Protected>} />
+            <Route path="/training" element={<Protected><PageTransition><TrainingPage /></PageTransition></Protected>} />
+            <Route path="/training/tasks/:taskId" element={<Protected><PageTransition><TrainingTaskPage /></PageTransition></Protected>} />
             <Route path="/tasks/:taskId" element={<Protected><PageTransition><TaskPage /></PageTransition></Protected>} />
             <Route path="/my-result" element={<Protected><PageTransition><MyResultPage /></PageTransition></Protected>} />
             <Route path="/about" element={<Protected><PageTransition><AboutPage /></PageTransition></Protected>} />

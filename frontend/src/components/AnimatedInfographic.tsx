@@ -48,7 +48,7 @@ export default function AnimatedInfographic({
       items.forEach((item, index) => {
         let start = 0;
         const duration = 1500 + index * 200;
-        const step = timestamp => {
+        const step = (timestamp: number) => {
           if (!start) start = timestamp;
           const progress = Math.min((timestamp - start) / duration, 1);
           const easeProgress = 1 - Math.pow(1 - progress, 3);

@@ -10,7 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSubmitAssignment, type SubmitResult } from '../hooks/useSubmitAssignment';
 import { incompleteTasks } from '../lib/assignmentTasks';
-import { findContinueTaskId, getTaskStatusMeta } from '../lib/taskStatus';
+import { findContinueTaskId, getTaskStatusMeta, isTaskResolved } from '../lib/taskStatus';
 import type { Assignment, TaskCard } from '../types';
 
 type LocationState = {
@@ -91,7 +91,7 @@ export default function AssignmentPage() {
   if (error) return <div className="alert error">{error}</div>;
   if (!assignment) return null;
 
-  const done = tasks.filter((t) => t.status === 'completed').length;
+  const done = tasks.filter(isTaskResolved).length;
   const pending = incompleteTasks(tasks);
   const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const continueId = findContinueTaskId(tasks);
@@ -145,8 +145,6 @@ export default function AssignmentPage() {
 
       <div className="param-card">
         <strong>{t('assignment.parameters')}</strong>
-        <span>d = {assignment.parameters.d}</span>
-        <span>m = {assignment.parameters.m}</span>
         <span>x = {assignment.parameters.x}</span>
         <span>k = {assignment.parameters.k}</span>
       </div>
@@ -159,8 +157,8 @@ export default function AssignmentPage() {
 
       <div className="task-grid">
         {tasks.map((task) => {
-          const meta = getTaskStatusMeta(task);
-          const highlight = highlightIncomplete && task.status !== 'completed';
+          const meta = getTaskStatusMeta(task, t);
+          const highlight = highlightIncomplete && !isTaskResolved(task);
           return (
             <Link
               to={`/tasks/${task.task_id}`}

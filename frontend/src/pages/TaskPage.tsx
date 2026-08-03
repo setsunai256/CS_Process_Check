@@ -9,12 +9,14 @@ import StepProgressIndicator from '../components/StepProgressIndicator';
 import StepRenderer from '../components/StepRenderer';
 import SubmitAssignmentModal from '../components/SubmitAssignmentModal';
 import TaskStepper from '../components/TaskStepper';
+import AccumulatedDataViewer from '../components/AccumulatedDataViewer';
 import { useToast } from '../context/ToastContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useSoundEffects } from '../hooks/useSoundEffects';
 import { clearEssayDraft } from '../hooks/useEssayDraft';
 import { useSubmitAssignment } from '../hooks/useSubmitAssignment';
 import { incompleteTasks, isLastTask, nextTaskId } from '../lib/assignmentTasks';
+import { isTaskResolved } from '../lib/taskStatus';
 import type { Assignment, TaskCard, TaskState } from '../types';
 
 export default function TaskPage() {
@@ -67,6 +69,19 @@ export default function TaskPage() {
     load();
   }, [taskId]);
 
+  // Отслеживаем уход со страницы через visibility API
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // Страница скрыта (уход со страницы или вкладка неактивна)
+        telemetry('blur');
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [taskId]);
+
   useEffect(() => {
     if (submitError) toast.error(submitError);
   }, [submitError, toast]);
@@ -82,7 +97,7 @@ export default function TaskPage() {
       if (d.ok) {
         playSound('success');
         toast.success(d.feedback);
-        if (d.task.status === 'completed') {
+        if (isTaskResolved(d.task)) {
           playSound('complete');
           [0, 1].forEach((idx) => clearEssayDraft(taskId, idx));
           await loadTasks();
@@ -136,7 +151,7 @@ export default function TaskPage() {
   if (error) return <div className="alert error">{error}</div>;
   if (!state || !taskId) return null;
 
-  const taskDone = state.task.status === 'completed';
+  const taskDone = isTaskResolved(state.task);
   const nextId = nextTaskId(tasks, taskId);
   const onLastTask = isLastTask(tasks, taskId);
   const showTaskNav = taskDone && assignmentInProgress;
@@ -183,8 +198,8 @@ export default function TaskPage() {
         <StepProgressIndicator
           totalSteps={state.task.points_total}
           completedSteps={state.task.points_awarded}
-          attemptsLeft={state.current_step?.attempts_left}
-          maxAttempts={5}
+          attemptsLeft={state.current_step ? state.step_submissions.remaining : undefined}
+          maxAttempts={state.step_submissions.max}
         />
       )}
 
@@ -204,14 +219,15 @@ export default function TaskPage() {
           step={state.current_step}
           taskId={taskId}
           stepSubmissions={state.step_submissions}
+          history={state.history}
           onSubmit={submit}
           onTelemetry={telemetry}
         />
       ) : (
         <div className="card complete-card">
-          <h2>{t('task.completed')}</h2>
+          <h2>{state.task.status === 'manual_review' ? t('task.manual_review') : t('task.completed')}</h2>
           <p>
-            {t('task.correct_result')} <strong>{state.task.correct_answer}</strong>
+            {state.task.status === 'manual_review' ? t('task.manual_review_result') : t('task.correct_result')} <strong>{state.task.correct_answer}</strong>
           </p>
           {showTaskNav && (
             <div className="complete-actions">
@@ -236,13 +252,13 @@ export default function TaskPage() {
         <h2>{t('task.step_history')}</h2>
         {state.history.length === 0 && <p className="muted">{t('task.no_steps_yet')}</p>}
         {state.history.map((l) => (
-          <div className={`history-item ${l.is_correct ? 'ok' : 'bad'}`} key={l.id}>
+          <div className={`history-item ${l.requires_manual_review ? 'warn' : l.is_correct ? 'ok' : 'bad'}`} key={l.id}>
             <div>
-              <strong>{l.prompt}</strong>
+              <strong>{l.is_correct ? String(l.accumulated_data?.calculation ?? l.prompt) : l.prompt}</strong>
               <p>{l.feedback}</p>
             </div>
             <span>
-              {l.is_correct ? t('task.correct') : t('task.incorrect')} · {Math.round(l.seconds_spent)} сек.
+              {l.requires_manual_review ? t('task.needs_review') : l.is_correct ? t('task.correct') : t('task.incorrect')} · {Math.round(l.seconds_spent)} {t('common.seconds_short')}
             </span>
           </div>
         ))}

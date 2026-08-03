@@ -5,7 +5,7 @@ import AnimatedStatCard from '../components/AnimatedStatCard';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { findContinueTaskId } from '../lib/taskStatus';
+import { findContinueTaskId, isTaskResolved } from '../lib/taskStatus';
 import type { Assignment, TaskCard } from '../types';
 
 export default function WelcomePage() {
@@ -30,7 +30,7 @@ export default function WelcomePage() {
 
   if (user?.role === 'teacher') return <Navigate to="/admin" replace />;
 
-  const done = tasks.filter((t) => t.status === 'completed').length;
+  const done = tasks.filter(isTaskResolved).length;
   const progress = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   const continueId = findContinueTaskId(tasks);
   const submitted = assignment?.status === 'submitted';
@@ -57,6 +57,9 @@ export default function WelcomePage() {
               {t('welcome.start_exam')}
             </Link>
           )}
+          <Link className="ghost link-button" to="/training">
+            {t('welcome.training')}
+          </Link>
           <Link className="ghost link-button" to="/about">
             {t('welcome.instructions')}
           </Link>

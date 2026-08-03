@@ -22,7 +22,7 @@ export default function SmartTooltip({
   const [isVisible, setIsVisible] = useState(false);
   const [canShow, setCanShow] = useState(false);
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const timeoutRef = useRef<number>();
+  const timeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {

@@ -1,4 +1,10 @@
-const API_URL = import.meta.env.VITE_API_URL ?? '';
+export const API_URL = import.meta.env.VITE_API_URL ?? '';
+export const apiUrl = (path: string) => `${API_URL}${path}`;
+
+function getUiLanguage(): 'ru' | 'en' {
+  const lang = localStorage.getItem('processcheck_language');
+  return lang === 'en' ? 'en' : 'ru';
+}
 
 export function getToken(): string | null {
   return localStorage.getItem('processcheck_token');
@@ -17,8 +23,10 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   headers.set('Content-Type', 'application/json');
   const token = getToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Accept-Language', getUiLanguage());
+  headers.set('X-UI-Language', getUiLanguage());
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
 
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
@@ -38,11 +46,11 @@ export const patchJson = <T,>(path: string, data: unknown) =>
   api<T>(path, { method: 'PATCH', body: JSON.stringify(data) });
 
 // API функции для визуальных компонентов с улучшенной обработкой ошибок
-export const getStudentActivity = async (studentId: string) => {
+export const getStudentActivity = async (studentId: string | number) => {
   try {
     return await api<{ activity_data: Array<{ hour: number; day: number; activity: number }> }>(`/api/analytics/student/${studentId}/activity`);
   } catch (error) {
-    console.warn('Failed to fetch student activity, using fallback data');
+    console.warn('Failed to fetch student activity, using empty data');
     // Return empty data structure to prevent errors
     return { activity_data: [] };
   }
@@ -52,7 +60,7 @@ export const getDetailedStats = async (attemptId: number) => {
   try {
     return await api<{ detailed_metrics: Record<string, number>; patterns: string[] }>(`/api/analytics/attempts/${attemptId}/detailed`);
   } catch (error) {
-    console.warn('Failed to fetch detailed stats, using fallback data');
+    console.warn('Failed to fetch detailed stats, using empty data');
     return { detailed_metrics: {}, patterns: [] };
   }
 };
@@ -61,7 +69,7 @@ export const getRealtimeProgress = async (attemptId: number) => {
   try {
     return await api<{ progress: number; time_remaining: string; current_step: number }>(`/api/analytics/attempts/${attemptId}/realtime`);
   } catch (error) {
-    console.warn('Failed to fetch realtime progress, using fallback data');
+    console.warn('Failed to fetch realtime progress, using empty data');
     return { progress: 0, time_remaining: '0:00:00', current_step: 0 };
   }
 };
@@ -70,17 +78,17 @@ export const getGroupComparison = async (groupId: string) => {
   try {
     return await api<{ average_progress: number; student_rank: number; total_students: number }>(`/api/analytics/group/${groupId}/comparison`);
   } catch (error) {
-    console.warn('Failed to fetch group comparison, using fallback data');
+    console.warn('Failed to fetch group comparison, using empty data');
     return { average_progress: 0, student_rank: 0, total_students: 0 };
   }
 };
 
 // API функции для системы достижений
-export const getAchievements = async (studentId: string) => {
+export const getAchievements = async (studentId: string | number) => {
   try {
     return await api<{ achievements: Array<{ id: string; title: string; icon: string; description: string; earned_at?: string }> }>(`/api/achievements/${studentId}`);
   } catch (error) {
-    console.warn('Failed to fetch achievements, using fallback data');
+    console.warn('Failed to fetch achievements, using empty data');
     return { achievements: [] };
   }
 };
@@ -99,17 +107,17 @@ export const getClassRankings = async (groupId: string) => {
   try {
     return await api<{ rankings: Array<{ student_name: string; score: number; rank: number }> }>(`/api/analytics/group/${groupId}/rankings`);
   } catch (error) {
-    console.warn('Failed to fetch class rankings, using fallback data');
+    console.warn('Failed to fetch class rankings, using empty data');
     return { rankings: [] };
   }
 };
 
 // API функции для напоминаний о дедлайнах
-export const getDeadlineReminders = async (studentId: string) => {
+export const getDeadlineReminders = async (studentId: string | number) => {
   try {
     return await api<{ reminders: Array<{ id: string; deadline: string; task_title: string; hours_remaining: number }> }>(`/api/reminders/${studentId}`);
   } catch (error) {
-    console.warn('Failed to fetch deadline reminders, using fallback data');
+    console.warn('Failed to fetch deadline reminders, using empty data');
     return { reminders: [] };
   }
 };
@@ -129,13 +137,13 @@ export const getLearningMaterials = async (category?: string) => {
     const url = category ? `/api/materials?category=${encodeURIComponent(category)}` : '/api/materials';
     return await api<{ materials: Array<{ id: string; title: string; type: string; content: string; category: string }> }>(url);
   } catch (error) {
-    console.warn('Failed to fetch learning materials, using fallback data');
+    console.warn('Failed to fetch learning materials, using empty data');
     return { materials: [] };
   }
 };
 
 // API функции для статистики пользователя
-export const getUserStats = async (studentId: string) => {
+export const getUserStats = async (studentId: string | number) => {
   try {
     return await api<{ 
       total_assignments: number; 
@@ -146,7 +154,7 @@ export const getUserStats = async (studentId: string) => {
       best_category: string;
     }>(`/api/analytics/student/${studentId}/stats`);
   } catch (error) {
-    console.warn('Failed to fetch user stats, using fallback data');
+    console.warn('Failed to fetch user stats, using empty data');
     return { 
       total_assignments: 0, 
       completed_assignments: 0, 
@@ -167,7 +175,7 @@ export const loginWithTusur = () => {
   if (!isTusurOAuthConfigured()) {
     console.warn('TUSUR OAuth not configured. Please set VITE_TUSUR_CLIENT_ID environment variable.');
     // В реальном приложении можно показать уведомление пользователю
-    alert('Вход через ТУСУР временно недоступен. Пожалуйста, используйте обычный вход.');
+    alert(getUiLanguage() === 'en' ? 'TUSUR login is temporarily unavailable. Please use regular login.' : 'Вход через ТУСУР временно недоступен. Пожалуйста, используйте обычный вход.');
     return;
   }
 

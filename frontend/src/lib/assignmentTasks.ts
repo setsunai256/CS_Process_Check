@@ -1,9 +1,10 @@
 import type { TaskCard } from '../types';
+import { isTaskResolved } from './taskStatus';
 
 export const LAST_TASK_ID = 'theory-essay';
 
 export function incompleteTasks(tasks: TaskCard[]): TaskCard[] {
-  return tasks.filter((t) => t.status !== 'completed');
+  return tasks.filter((t) => !isTaskResolved(t));
 }
 
 export function nextTaskId(tasks: TaskCard[], currentTaskId: string): string | null {

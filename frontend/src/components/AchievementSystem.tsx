@@ -34,6 +34,7 @@ export default function AchievementSystem() {
   }, [user]);
 
   const loadAchievements = async () => {
+    if (!user) return;
     try {
       const data = await getAchievements(user.id);
       setAchievements(data.achievements);

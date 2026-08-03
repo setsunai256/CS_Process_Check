@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from .task_engine import parse_float
 
 
@@ -10,8 +12,15 @@ def calculate_independence(
     score = 100.0
     flags: list[str] = []
 
-    # Штраф за ошибочные попытки
-    wrong = [l for l in logs if not int(l['is_correct'])]
+    def _requires_manual_review(log: dict) -> bool:
+        try:
+            return bool(json.loads(log.get('expected_payload') or '{}').get('requires_manual_review'))
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return False
+
+    # Штраф за ошибочные попытки. Ответы, ожидающие ручной проверки из-за
+    # недоступной LLM, не считаются ошибками самостоятельности.
+    wrong = [l for l in logs if not int(l['is_correct']) and not _requires_manual_review(l)]
     if wrong:
         penalty = min(25, len(wrong) * 3)
         score -= penalty

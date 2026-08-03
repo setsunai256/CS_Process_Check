@@ -24,12 +24,24 @@ function saveFired(attemptId: number, fired: number[]) {
   sessionStorage.setItem(storageKey(attemptId), JSON.stringify(fired));
 }
 
-const MESSAGES: Record<number, string> = {
-  60: 'До конца контрольной остался 1 час.',
-  30: 'До конца контрольной осталось 30 минут.',
-  15: 'До конца контрольной осталось 15 минут.',
-  5: 'До конца контрольной осталось 5 минут!',
+const MESSAGES: Record<'ru' | 'en', Record<number, string>> = {
+  ru: {
+    60: 'До конца контрольной остался 1 час.',
+    30: 'До конца контрольной осталось 30 минут.',
+    15: 'До конца контрольной осталось 15 минут.',
+    5: 'До конца контрольной осталось 5 минут!',
+  },
+  en: {
+    60: '1 hour left until the end of the assignment.',
+    30: '30 minutes left until the end of the assignment.',
+    15: '15 minutes left until the end of the assignment.',
+    5: '5 minutes left until the end of the assignment!',
+  },
 };
+
+function currentLanguage(): 'ru' | 'en' {
+  return localStorage.getItem('processcheck_language') === 'en' ? 'en' : 'ru';
+}
 
 export function useDeadlineAlerts(
   attemptId: number | undefined,
@@ -49,7 +61,7 @@ export function useDeadlineAlerts(
     function tick() {
       const diff = new Date(deadlineAt!).getTime() - Date.now();
       if (diff <= 0) {
-        setTimeLeft('Время истекло');
+        setTimeLeft(currentLanguage() === 'en' ? 'Time expired' : 'Время истекло');
         setExpired(true);
         setIsLow(true);
         
@@ -76,7 +88,7 @@ export function useDeadlineAlerts(
         if (fired.includes(threshold)) continue;
         if (minutesLeft <= threshold && minutesLeft > 0) {
           fired.push(threshold);
-          newly.push({ minutes: threshold, message: MESSAGES[threshold] });
+          newly.push({ minutes: threshold, message: MESSAGES[currentLanguage()][threshold] });
         }
       }
 

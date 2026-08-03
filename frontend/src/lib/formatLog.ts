@@ -8,6 +8,10 @@ export function formatUserPayload(payload: Record<string, unknown>): string {
   if (Array.isArray(payload.items)) {
     return (payload.items as string[]).join(', ');
   }
+  if (payload.answer != null && typeof payload.answer === 'string') {
+    const text = payload.answer.trim();
+    return text.length > 220 ? `${text.slice(0, 220)}…` : text;
+  }
   const essayKeys = ['intro', 'theses', 'arguments', 'conclusion'] as const;
   if (essayKeys.some((k) => payload[k])) {
     return essayKeys

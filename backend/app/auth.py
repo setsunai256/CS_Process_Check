@@ -2,8 +2,12 @@ from __future__ import annotations
 import base64, hashlib, hmac, json, os, secrets, time
 from typing import Any
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'change-me-processcheck-secret')
+_DEFAULT_SECRET = 'dev-only-change-me-processcheck-secret-32-bytes'
+SECRET_KEY = os.getenv('SECRET_KEY', _DEFAULT_SECRET)
 TOKEN_TTL_SECONDS = int(os.getenv('TOKEN_TTL_SECONDS', str(60 * 60 * 10)))
+
+def using_insecure_secret() -> bool:
+    return SECRET_KEY == _DEFAULT_SECRET or len(SECRET_KEY) < 32
 
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b'=').decode('ascii')

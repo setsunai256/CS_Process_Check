@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { isTaskResolved } from '../lib/taskStatus';
 
 export default function GlobalProgressBar() {
   const { user } = useAuth();
@@ -29,7 +30,7 @@ export default function GlobalProgressBar() {
       try {
         const data = await api<{ attempt: any; tasks: any[] }>('/api/assignment/tasks');
         const tasks = data.tasks;
-        const done = tasks.filter((t: any) => t.status === 'completed').length;
+        const done = tasks.filter(isTaskResolved).length;
         const progressPercent = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
         const current = tasks.find((t: any) => t.status === 'in_progress');
 

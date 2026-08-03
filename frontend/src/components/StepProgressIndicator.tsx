@@ -39,10 +39,10 @@ export default function StepProgressIndicator({
   useEffect(() => {
     if (!isVisible) return;
 
-    const progress = (completedSteps / totalSteps) * 100;
+    const progress = totalSteps > 0 ? (completedSteps / totalSteps) * 100 : 0;
     let start = 0;
     const duration = 1000;
-    const step = timestamp => {
+    const step = (timestamp: number) => {
       if (!start) start = timestamp;
       const progressTime = Math.min((timestamp - start) / duration, 1);
       const easeProgress = 1 - Math.pow(1 - progressTime, 3);
@@ -55,8 +55,7 @@ export default function StepProgressIndicator({
     requestAnimationFrame(step);
   }, [isVisible, completedSteps, totalSteps]);
 
-  const progressPercentage = Math.round((completedSteps / totalSteps) * 100);
-  const attemptsPercentage = maxAttempts > 0 ? (attemptsLeft! / maxAttempts) * 100 : 100;
+  const progressPercentage = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
 
   return (
     <div ref={containerRef} className="step-progress-indicator">

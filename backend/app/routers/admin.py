@@ -10,12 +10,47 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from ..database import execute, query_all, query_one
 from ..dependencies import require_teacher
-from ..schemas import GradeAdjustIn
-from ..services.grading import effective_final_score, final_grade_from_score
+from ..schemas import ControlSettingsIn, GradeAdjustIn, ManualReviewIn
+from ..services.grading import calculate_independence, effective_final_score, final_grade_from_score
 from ..services.pdf_report import build_attempt_pdf
 
 router = APIRouter(prefix='/api/admin', tags=['admin'])
 
+
+
+@router.get('/control/settings')
+def control_settings(_: dict = Depends(require_teacher)) -> dict:
+    settings = query_one('SELECT * FROM assignment_control_settings WHERE id = 1')
+    if not settings:
+        execute(
+            '''INSERT OR IGNORE INTO assignment_control_settings(id, is_open, available_from, duration_minutes)
+               VALUES (1, 0, NULL, 90)'''
+        )
+        settings = query_one('SELECT * FROM assignment_control_settings WHERE id = 1')
+    return {
+        'is_open': bool(settings.get('is_open')) if settings else False,
+        'available_from': settings.get('available_from') if settings else None,
+        'duration_minutes': int(settings.get('duration_minutes') or 90) if settings else 90,
+        'updated_at': settings.get('updated_at') if settings else None,
+    }
+
+
+@router.patch('/control/settings')
+def update_control_settings(
+    data: ControlSettingsIn,
+    _: dict = Depends(require_teacher),
+) -> dict:
+    execute(
+        '''INSERT INTO assignment_control_settings(id, is_open, available_from, duration_minutes, updated_at)
+           VALUES (1, ?, ?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT(id) DO UPDATE SET
+               is_open = excluded.is_open,
+               available_from = excluded.available_from,
+               duration_minutes = excluded.duration_minutes,
+               updated_at = CURRENT_TIMESTAMP''',
+        (1 if data.is_open else 0, data.available_from, data.duration_minutes),
+    )
+    return control_settings(_)
 
 def _build_items(attempts: list[dict]) -> list[dict]:
     items = []
@@ -27,7 +62,6 @@ def _build_items(attempts: list[dict]) -> list[dict]:
                 'student': a['full_name'],
                 'email': a['email'],
                 'group_name': a['group_name'],
-                'student_ticket': a['student_ticket'],
                 'variant_number': a['variant_number'],
                 'status': a['status'],
                 'started_at': a['started_at'],
@@ -47,7 +81,7 @@ def _build_items(attempts: list[dict]) -> list[dict]:
 @router.get('/results')
 def results(_: dict = Depends(require_teacher)) -> dict:
     attempts = query_all(
-        '''SELECT a.*, u.full_name, u.email, u.group_name, u.student_ticket
+        '''SELECT a.*, u.full_name, u.email, u.group_name
            FROM assignment_attempts a
            JOIN users u ON u.id = a.user_id
            ORDER BY u.group_name, u.full_name, a.started_at DESC'''
@@ -144,6 +178,28 @@ def attempt_details(attempt_id: int, _: dict = Depends(require_teacher)) -> dict
     }
 
 
+
+def _recalculate_attempt_scores(attempt_id: int) -> None:
+    tasks = query_all('SELECT * FROM task_attempts WHERE attempt_id = ?', (attempt_id,))
+    logs = query_all(
+        """SELECT l.* FROM step_logs l
+           JOIN task_attempts t ON t.id = l.task_attempt_id
+           WHERE t.attempt_id = ?""",
+        (attempt_id,),
+    )
+    events = query_all('SELECT * FROM telemetry_events WHERE attempt_id = ?', (attempt_id,))
+    total = sum(float(t['points_total'] or 0) for t in tasks) or 1
+    awarded = sum(float(t['points_awarded'] or 0) for t in tasks)
+    accuracy = round(100 * awarded / total, 2)
+    independence, _ = calculate_independence(logs, events)
+    final_score = round(accuracy * 0.7 + independence * 0.3, 2)
+    execute(
+        """UPDATE assignment_attempts
+           SET accuracy_score = ?, independence_score = ?, final_score = ?
+           WHERE id = ?""",
+        (accuracy, independence, final_score, attempt_id),
+    )
+
 @router.patch('/attempts/{attempt_id}/grade')
 def adjust_grade(
     attempt_id: int,
@@ -176,6 +232,58 @@ def adjust_grade(
         'teacher_comment': updated.get('teacher_comment') if updated else None,
     }
 
+
+
+@router.patch('/attempts/{attempt_id}/tasks/{task_attempt_id}/manual-review')
+def resolve_manual_review(
+    attempt_id: int,
+    task_attempt_id: int,
+    data: ManualReviewIn,
+    _: dict = Depends(require_teacher),
+) -> dict:
+    task = query_one(
+        'SELECT * FROM task_attempts WHERE id = ? AND attempt_id = ?',
+        (task_attempt_id, attempt_id),
+    )
+    if not task:
+        raise HTTPException(status_code=404, detail='Задание не найдено')
+    if task.get('status') != 'manual_review':
+        raise HTTPException(status_code=400, detail='Задание не находится на ручной проверке')
+
+    total = float(task.get('points_total') or 0)
+    if data.points_awarded is None:
+        points = total if data.is_correct else 0.0
+    else:
+        points = min(total, max(0.0, float(data.points_awarded)))
+
+    final_answer = 'Ответ принят преподавателем' if data.is_correct else 'Ответ отклонён преподавателем'
+    if data.comment:
+        final_answer += f': {data.comment}'
+
+    execute(
+        """UPDATE task_attempts
+           SET status = 'completed', points_awarded = ?, completed_at = CURRENT_TIMESTAMP, final_answer = ?
+           WHERE id = ?""",
+        (points, final_answer, task_attempt_id),
+    )
+    execute(
+        """UPDATE step_logs
+           SET is_correct = ?, points_awarded = ?, feedback = ?
+           WHERE task_attempt_id = ? AND step_index = (
+               SELECT MAX(step_index) FROM step_logs WHERE task_attempt_id = ?
+           )""",
+        (1 if data.is_correct else 0, points, final_answer, task_attempt_id, task_attempt_id),
+    )
+    _recalculate_attempt_scores(attempt_id)
+    attempt = query_one('SELECT * FROM assignment_attempts WHERE id = ?', (attempt_id,))
+    effective = effective_final_score(attempt or {})
+    return {
+        'ok': True,
+        'task_status': 'completed',
+        'points_awarded': points,
+        'effective_score': effective,
+        'grade': final_grade_from_score(effective),
+    }
 
 @router.get('/attempts/{attempt_id}/report.pdf')
 def attempt_pdf(attempt_id: int, _: dict = Depends(require_teacher)) -> Response:
@@ -281,7 +389,7 @@ def group_reports_zip(
 @router.get('/results.csv')
 def export_csv(_: dict = Depends(require_teacher)) -> Response:
     attempts = query_all(
-        '''SELECT a.*, u.full_name, u.email, u.group_name, u.student_ticket
+        '''SELECT a.*, u.full_name, u.email, u.group_name
            FROM assignment_attempts a
            JOIN users u ON u.id = a.user_id
            ORDER BY u.group_name, u.full_name, a.started_at DESC'''
@@ -289,7 +397,7 @@ def export_csv(_: dict = Depends(require_teacher)) -> Response:
     items = _build_items(attempts)
     buf = io.StringIO()
     fields = [
-        'student', 'email', 'group_name', 'student_ticket',
+        'student', 'email', 'group_name',
         'variant_number', 'status', 'started_at', 'submitted_at',
         'accuracy_score', 'independence_score', 'final_score',
         'effective_score', 'grade', 'teacher_adjusted_score', 'teacher_comment',

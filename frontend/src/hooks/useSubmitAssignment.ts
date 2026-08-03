@@ -20,7 +20,7 @@ export function useSubmitAssignment() {
     try {
       return await postJson<SubmitResult>('/api/assignment/submit', {});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка завершения');
+      setError(err instanceof Error ? err.message : 'Submit error');
       return null;
     } finally {
       setSubmitting(false);

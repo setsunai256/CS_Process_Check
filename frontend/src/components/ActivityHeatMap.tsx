@@ -22,9 +22,7 @@ export default function ActivityHeatMap({ title, data, attemptId }: ActivityHeat
   const containerRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
 
-  // Generate sample data if not provided or loading
-  const heatmapData = data || (loading ? generateSampleData() : []);
-  const usingRealData = !loading && !data && user && attemptId;
+  const usingRealData = !data && Boolean(user);
 
   useEffect(() => {
     if (usingRealData) {
@@ -36,15 +34,14 @@ export default function ActivityHeatMap({ title, data, attemptId }: ActivityHeat
           setLoading(false);
         })
         .catch(() => {
-          // Fallback to sample data on error
-          setVisibleData(generateSampleData());
+          setVisibleData([]);
           setLoading(false);
         });
     } else if (data) {
       setVisibleData(data);
       setLoading(false);
     } else {
-      setVisibleData(generateSampleData());
+      setVisibleData([]);
       setLoading(false);
     }
   }, [usingRealData, user, attemptId, data]);
@@ -149,38 +146,4 @@ export default function ActivityHeatMap({ title, data, attemptId }: ActivityHeat
       </div>
     </div>
   );
-}
-
-function generateSampleData(): ActivityData[] {
-  const data: ActivityData[] = [];
-  const days = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-  const hours = Array.from({ length: 24 }, (_, i) => i);
-
-  days.forEach((day, dayIndex) => {
-    hours.forEach(hour => {
-      // Generate realistic activity patterns
-      let activity = 0;
-      
-      // Peak hours during weekdays
-      if (dayIndex < 5 && hour >= 9 && hour <= 18) {
-        activity = Math.random() * 60 + 30; // 30-90% activity
-      }
-      // Some evening activity
-      else if (hour >= 18 && hour <= 22) {
-        activity = Math.random() * 40 + 10; // 10-50% activity
-      }
-      // Random spikes
-      else if (Math.random() > 0.8) {
-        activity = Math.random() * 30 + 10; // 10-40% activity
-      }
-
-      data.push({
-        day: dayIndex,
-        hour,
-        activity: Math.round(activity),
-      });
-    });
-  });
-
-  return data;
 }

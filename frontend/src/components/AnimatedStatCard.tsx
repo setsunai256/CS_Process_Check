@@ -42,7 +42,7 @@ export default function AnimatedStatCard({
     const timeout = setTimeout(() => {
       let start = 0;
       const duration = 2000;
-      const step = timestamp => {
+      const step = (timestamp: number) => {
         if (!start) start = timestamp;
         const progress = Math.min((timestamp - start) / duration, 1);
         const easeProgress = 1 - Math.pow(1 - progress, 3); // ease-out cubic

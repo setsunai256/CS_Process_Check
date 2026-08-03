@@ -8,7 +8,7 @@ import Timeline from '../components/Timeline';
 import AttemptAnswersViewer from '../components/AttemptAnswersViewer';
 import StudentAnalytics from '../components/StudentAnalytics';
 import { api } from '../api/client';
-import { getTaskStatusMeta } from '../lib/taskStatus';
+import { getTaskStatusMeta, isTaskResolved } from '../lib/taskStatus';
 import { useLanguage } from '../context/LanguageContext';
 import type { Assignment, TaskCard } from '../types';
 
@@ -27,7 +27,7 @@ export default function MyResultPage() {
   useEffect(() => {
     api<MyResult>('/api/assignment/my-result')
       .then(setData)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Ошибка загрузки'))
+      .catch((err) => setError(err instanceof Error ? err.message : t('error.load_failed')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -39,15 +39,15 @@ export default function MyResultPage() {
   const submitted = attempt.status === 'submitted';
   const score = attempt.effective_score ?? attempt.final_score;
   const grade = attempt.grade ?? 0;
-  const done = tasks.filter((t) => t.status === 'completed').length;
+  const done = tasks.filter(isTaskResolved).length;
 
   // Prepare timeline data
-  const timelineData = tasks.map((task) => ({
+  const timelineData: Array<{ id: string; title: string; date: string; description: string; status: 'completed' | 'in-progress' | 'pending'; icon: string }> = tasks.map((task) => ({
     id: task.task_id,
     title: task.title,
     date: task.category,
-    description: `${task.points_awarded}/${task.points_total} шагов выполнено`,
-    status: task.status === 'completed' ? 'completed' : task.status === 'in_progress' ? 'in-progress' : 'pending',
+    description: `${task.points_awarded}/${task.points_total} ${t('step.steps')} ${t('step.completed')}`,
+    status: isTaskResolved(task) ? 'completed' : task.status === 'in_progress' ? 'in-progress' : 'pending',
     icon: '',
   }));
 
@@ -167,21 +167,21 @@ export default function MyResultPage() {
 
       <h2>{t('result.tasks')}</h2>
       <div className="task-grid">
-        {tasks.map((t) => {
-          const meta = getTaskStatusMeta(t);
+        {tasks.map((task) => {
+          const meta = getTaskStatusMeta(task, t);
           return (
-            <div className="task-card task-card--static" key={t.task_id}>
+            <div className="task-card task-card--static" key={task.task_id}>
               <span className={meta.badgeClass}>{meta.label}</span>
-              <span className="category">{t.category}</span>
-              <h3>{t.title}</h3>
+              <span className="category">{task.category}</span>
+              <h3>{task.title}</h3>
               <div className="progress">
-                <span style={{ width: `${Math.min(t.progress_percent, 100)}%` }} />
+                <span style={{ width: `${Math.min(task.progress_percent, 100)}%` }} />
               </div>
               <p>
-                {t.points_awarded}/{t.points_total} шагов
+                {task.points_awarded}/{task.points_total} {t('step.steps')}
               </p>
-              {submitted && t.status === 'completed' && (
-                <AttemptAnswersViewer attemptId={attempt.id} taskId={t.task_id} />
+              {submitted && isTaskResolved(task) && (
+                <AttemptAnswersViewer attemptId={attempt.id} taskId={task.task_id} />
               )}
             </div>
           );

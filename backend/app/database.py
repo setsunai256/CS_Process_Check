@@ -30,15 +30,13 @@ def init_db() -> None:
             full_name TEXT NOT NULL,
             group_name TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'student',
-            birthday_day INTEGER NOT NULL DEFAULT 1,
-            birthday_month INTEGER NOT NULL DEFAULT 1,
-            student_ticket TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS assignment_attempts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             variant_number INTEGER NOT NULL,
+            variant_data TEXT NOT NULL DEFAULT '{}',
             deadline_at TEXT NOT NULL,
             started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             submitted_at TEXT,
@@ -51,9 +49,7 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             attempt_id INTEGER NOT NULL REFERENCES assignment_attempts(id) ON DELETE CASCADE,
             task_id TEXT NOT NULL,
-            task_type TEXT NOT NULL,
             title TEXT NOT NULL,
-            category TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'available',
             current_step INTEGER NOT NULL DEFAULT 0,
             points_total REAL NOT NULL DEFAULT 0,
@@ -86,8 +82,29 @@ def init_db() -> None:
             payload TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS assignment_control_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            is_open INTEGER NOT NULL DEFAULT 0,
+            available_from TEXT,
+            duration_minutes INTEGER NOT NULL DEFAULT 90,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         ''')
         _migrate_columns(conn)
+        conn.execute(
+            '''INSERT OR IGNORE INTO assignment_control_settings(id, is_open, available_from, duration_minutes)
+               VALUES (1, 0, NULL, 90)'''
+        )
+        conn.executescript('''
+        CREATE INDEX IF NOT EXISTS ix_assignment_attempts_user_status
+            ON assignment_attempts(user_id, status);
+        CREATE INDEX IF NOT EXISTS ix_task_attempts_attempt_task
+            ON task_attempts(attempt_id, task_id);
+        CREATE INDEX IF NOT EXISTS ix_step_logs_task_step
+            ON step_logs(task_attempt_id, step_index);
+        CREATE INDEX IF NOT EXISTS ix_telemetry_attempt_type
+            ON telemetry_events(attempt_id, event_type);
+        ''')
         conn.commit()
 
 def _migrate_columns(conn: sqlite3.Connection) -> None:
@@ -96,6 +113,12 @@ def _migrate_columns(conn: sqlite3.Connection) -> None:
         conn.execute('ALTER TABLE assignment_attempts ADD COLUMN teacher_adjusted_score REAL')
     if 'teacher_comment' not in cols:
         conn.execute('ALTER TABLE assignment_attempts ADD COLUMN teacher_comment TEXT')
+    if 'variant_data' not in cols:
+        conn.execute('ALTER TABLE assignment_attempts ADD COLUMN variant_data TEXT NOT NULL DEFAULT "{}"')
+    
+    step_cols = {row[1] for row in conn.execute('PRAGMA table_info(step_logs)').fetchall()}
+    if 'accumulated_data' not in step_cols:
+        conn.execute('ALTER TABLE step_logs ADD COLUMN accumulated_data TEXT DEFAULT "{}"')
 
 def query_one(sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
     with get_connection() as conn:

@@ -7,9 +7,6 @@ type RegisterPayload = {
   password: string;
   full_name: string;
   group_name: string;
-  birthday_day: number;
-  birthday_month: number;
-  student_ticket: string;
 };
 
 type AuthContextType = {
@@ -18,6 +15,7 @@ type AuthContextType = {
   login: (email: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
+  setAuthenticatedUser: (user: User) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -56,8 +54,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }
 
+  function setAuthenticatedUser(nextUser: User) {
+    setUser(nextUser);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, setAuthenticatedUser }}>
       {children}
     </AuthContext.Provider>
   );

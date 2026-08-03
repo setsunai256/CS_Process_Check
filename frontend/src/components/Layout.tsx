@@ -64,6 +64,10 @@ export default function Layout() {
                   <IconClipboard size={18} />
                   {t('nav.assignment')}
                 </NavLink>
+                <NavLink to="/training" className={navClass}>
+                  <IconClipboard size={18} />
+                  {t('nav.training')}
+                </NavLink>
                 <NavLink to="/my-result" className={navClass}>
                   <IconAward size={18} />
                   {t('nav.my_result')}

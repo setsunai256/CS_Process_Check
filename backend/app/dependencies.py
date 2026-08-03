@@ -20,3 +20,9 @@ def require_teacher(user: dict = Depends(get_current_user)) -> dict:
     if user.get('role') != 'teacher':
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Доступ только для преподавателя')
     return user
+
+
+def require_student(user: dict = Depends(get_current_user)) -> dict:
+    if user.get('role') != 'student':
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Доступ только для студента')
+    return user

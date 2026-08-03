@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
 import PageSkeleton from './PageSkeleton';
 
 type StudentStats = {
@@ -25,6 +26,7 @@ type StudentAnalyticsProps = {
 };
 
 export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
+  const { t } = useLanguage();
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -36,13 +38,13 @@ export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
   }, [studentId]);
 
   if (loading) return <PageSkeleton lines={4} />;
-  if (!stats) return <p className="muted">Нет данных аналитики</p>;
+  if (!stats) return <p className="muted">{t('common.no_data')}</p>;
 
   const formatTime = (minutes: number) => {
-    if (minutes < 60) return `${minutes} мин`;
+    if (minutes < 60) return `${minutes} ${t('common.minutes_short')}`;
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hours}ч ${mins}мин`;
+    return `${hours}h ${mins}${t('common.minutes_short')}`;
   };
 
   return (
@@ -50,7 +52,7 @@ export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
       <h2>{t('analytics.student_analytics')}</h2>
 
       <div className="analytics-grid">
-        {/* Основные метрики */}
+        {/* Main metrics */}
         <div className="analytics-card primary">
           <div className="analytics-value">{stats.average_score}%</div>
           <div className="analytics-label">{t('analytics.average_score')}</div>
@@ -67,12 +69,12 @@ export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
         </div>
 
         <div className="analytics-card warning">
-          <div className="analytics-value">{stats.streak_days} дней</div>
-          <div className="analytics-label">Серия активности</div>
+          <div className="analytics-value">{stats.streak_days} {t('achievement.days')}</div>
+          <div className="analytics-label">{t('analytics.activity_streak')}</div>
         </div>
       </div>
 
-      {/* Производительность по категориям */}
+      {/* Category performance */}
       {stats.category_performance && stats.category_performance.length > 0 && (
         <div className="analytics-section">
           <h3>{t('analytics.category_performance')}</h3>
@@ -90,14 +92,14 @@ export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
                   />
                 </div>
                 <div className="category-meta">
-                  <span className="category-completed">{cat.completed} выполнено</span>
+                  <span className="category-completed">{cat.completed} {t('step.completed')}</span>
                 </div>
               </div>
             ))}
           </div>
           {stats.best_category && (
             <div className="best-category">
-              <span className="best-category-label">Лучшая категория:</span>
+              <span className="best-category-label">{t('analytics.best_category')}</span>
               <span className="best-category-value">{stats.best_category}</span>
             </div>
           )}
@@ -120,7 +122,7 @@ export default function StudentAnalytics({ studentId }: StudentAnalyticsProps) {
                     }}
                   />
                 </div>
-                <span className="time-day-value">{day.hours_spent.toFixed(1)}ч</span>
+                <span className="time-day-value">{day.hours_spent.toFixed(1)}h</span>
               </div>
             ))}
           </div>

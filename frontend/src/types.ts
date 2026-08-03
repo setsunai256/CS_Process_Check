@@ -4,9 +4,6 @@ export type User = {
   full_name: string;
   group_name: string;
   role: 'student' | 'teacher';
-  birthday_day: number;
-  birthday_month: number;
-  student_ticket: string;
 };
 
 export type Assignment = {
@@ -22,11 +19,10 @@ export type Assignment = {
   teacher_adjusted_score?: number | null;
   teacher_comment?: string | null;
   parameters: {
-    d: number;
-    m: number;
     x: number;
     k: number;
     probabilities: Record<string, number>;
+    binary_source?: string | null;
   };
 };
 
@@ -48,15 +44,62 @@ export type StepSubmissions = {
   exhausted: boolean;
 };
 
+export type StepToken = string | { id: string; label: string; meta?: string };
+
+export type DivisionRow = { dividend: number; base: number };
+
+export type PowerTerm = { bit: string; weight: number };
+
+export type BitPosition = {
+  position: number;
+  label: string;
+  value: string;
+  editable: boolean;
+};
+
 export type CurrentStep = {
   index: number;
   kind: string;
-  input_type: 'choice' | 'fields' | 'token_order' | 'sequence' | 'split' | 'code_map' | 'essay';
+  input_type:
+    | 'choice'
+    | 'fields'
+    | 'token_order'
+    | 'symbol_order'
+    | 'split_index'
+    | 'division_table'
+    | 'power_sum_table'
+    | 'coverage_table'
+    | 'bit_table'
+    | 'sequence'
+    | 'split'
+    | 'code_map'
+    | 'code_table_builder'
+    | 'codeword_table'
+    | 'hamming_syndrome'
+    | 'essay'
+    | 'theory_answer';
   title: string;
   description: string;
   choices?: { value: string; label: string }[];
   fields?: { name: string; label: string; type: 'text' | 'number'; tolerance?: number }[];
-  tokens?: string[];
+  tokens?: StepToken[];
+  rows?: DivisionRow[];
+  base?: number;
+  start_dividend?: number;
+  row_count?: number;
+  source?: string;
+  terms?: PowerTerm[];
+  symbols?: StepToken[];
+  code_alphabet?: string[];
+  max_code_length?: number;
+  positions?: number[] | BitPosition[];
+  parity_positions?: number[];
+  received_bits?: string[];
+  formula?: string;
+  formula_note?: string;
+  formula_values?: string[];
+  min_words?: number;
+  placeholder?: string;
 };
 
 export type TaskState = {
@@ -81,9 +124,11 @@ export type TaskState = {
     prompt: string;
     user_payload: Record<string, unknown>;
     is_correct: boolean;
+    requires_manual_review?: boolean;
     feedback: string;
     seconds_spent: number;
     created_at: string;
+    accumulated_data?: Record<string, unknown>;
   }>;
 };
 

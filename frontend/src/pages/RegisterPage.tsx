@@ -16,9 +16,6 @@ export default function RegisterPage() {
     password: '',
     full_name: '',
     group_name: '',
-    birthday_day: 1,
-    birthday_month: 1,
-    student_ticket: '',
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +25,7 @@ export default function RegisterPage() {
   function update(name: string, value: string) {
     setForm((prev) => ({
       ...prev,
-      [name]: name.includes('birthday') ? Number(value) : value,
+      [name]: value,
     }));
   }
 
@@ -72,9 +69,6 @@ export default function RegisterPage() {
             <label>{t('auth.password')}<input type="password" minLength={6} value={form.password} onChange={(e) => update('password', e.target.value)} required /></label>
             <label>{t('register.full_name')}<input value={form.full_name} onChange={(e) => update('full_name', e.target.value)} required /></label>
             <label>{t('register.group')}<input value={form.group_name} onChange={(e) => update('group_name', e.target.value)} required /></label>
-            <label>{t('register.birthday')}<input type="number" min={1} max={31} value={form.birthday_day} onChange={(e) => update('birthday_day', e.target.value)} required /></label>
-            <label>{t('register.birth_month')}<input type="number" min={1} max={12} value={form.birthday_month} onChange={(e) => update('birthday_month', e.target.value)} required /></label>
-            <label>{t('register.student_ticket')}<input value={form.student_ticket} onChange={(e) => update('student_ticket', e.target.value)} placeholder={t('register.ticket_placeholder')} /></label>
           </div>
           <button className="primary" type="submit" disabled={busy}>
             {busy ? t('register.creating') : t('register.create_account')}

@@ -7,7 +7,7 @@ import PageSkeleton from '../components/PageSkeleton';
 
 export default function TusurCallbackPage() {
   const [searchParams] = useSearchParams();
-  const { setUser } = useAuth();
+  const { setAuthenticatedUser } = useAuth();
   const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ export default function TusurCallbackPage() {
     handleTusurCallback(code)
       .then((result) => {
         if (result.user) {
-          setUser(result.user);
+          setAuthenticatedUser(result.user);
           setLoading(false);
         }
       })
@@ -38,7 +38,7 @@ export default function TusurCallbackPage() {
         setError(err instanceof Error ? err.message : t('tusur.auth_error'));
         setLoading(false);
       });
-  }, [searchParams, setUser, t]);
+  }, [searchParams, setAuthenticatedUser, t]);
 
   if (loading) return <PageSkeleton lines={3} />;
   if (error) return (

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { TaskCard } from '../types';
 import { getTaskStatusMeta } from '../lib/taskStatus';
+import { useLanguage } from '../context/LanguageContext';
 
 type Props = {
   tasks: TaskCard[];
@@ -8,10 +9,11 @@ type Props = {
 };
 
 export default function TaskStepper({ tasks, currentTaskId }: Props) {
+  const { t: tFn } = useLanguage();
   return (
     <div className="task-stepper" role="list">
       {tasks.map((t, index) => {
-        const meta = getTaskStatusMeta(t);
+        const meta = getTaskStatusMeta(t, tFn);
         const active = t.task_id === currentTaskId;
         return (
           <Link
